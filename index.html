@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#101522"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/icon-192.png"><title>NOVA AI</title>
+<style>
+:root{--bg:#0b1020;--panel:#151e31;--fg:#edf2ff;--muted:#a6b1c8;--accent:#7b8cff;--line:#293650}
+:root.light{--bg:#f4f6fb;--panel:#fff;--fg:#172033;--muted:#66718a;--accent:#5268df;--line:#dce2ed}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px system-ui}
+header{height:62px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 15px;position:sticky;top:0}
+.logo{font-size:20px;font-weight:850}.logo b{color:var(--accent)}button{border:0;border-radius:12px;padding:11px 14px;background:var(--accent);color:white;font-weight:700}
+.secondary{background:transparent;border:1px solid var(--line);color:var(--fg)}
+main{max-width:760px;margin:auto;padding:20px 14px 120px}.intro{padding:24px 12px;text-align:center}.orb{margin:0 auto 12px;width:58px;height:58px;border-radius:20px;background:linear-gradient(135deg,#657bff,#a05cff);display:grid;place-items:center;font-size:28px;font-weight:900}
+h1{margin:0 0 6px;font-size:26px}.muted{color:var(--muted);font-size:13px}
+#chat{display:flex;flex-direction:column;gap:12px}.msg{padding:12px 14px;border-radius:16px;max-width:90%;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.45}.user{align-self:flex-end;background:var(--accent);color:#fff}.assistant{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.status{font-size:12px;color:var(--muted);text-align:center;min-height:20px;margin:8px}
+.bottom{position:fixed;bottom:0;left:0;right:0;background:var(--bg);border-top:1px solid var(--line);padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+form{max-width:760px;margin:auto;display:flex;gap:8px}textarea{flex:1;min-width:0;resize:none;max-height:120px;border:1px solid var(--line);border-radius:14px;background:var(--panel);color:var(--fg);padding:12px;font:inherit}
+</style></head><body>
+<header><div class="logo">✦ NOVA <b>AI</b></div><div style="display:flex;gap:7px"><button class="secondary" id="theme">Тема</button><button class="secondary" id="clear">Очистить</button></div></header>
+<main><section class="intro" id="intro"><div class="orb">N</div><h1>Привет! Я NOVA</h1><div class="muted">Твой ИИ-помощник</div></section><div id="chat"></div><div class="status" id="status"></div></main>
+<div class="bottom"><form id="form"><textarea id="input" rows="1" placeholder="Напиши сообщение…"></textarea><button id="send">Отправить</button></form></div>
+<script>
+const chat=document.querySelector('#chat'), input=document.querySelector('#input'), statusEl=document.querySelector('#status');
+let messages=JSON.parse(localStorage.getItem('nova_messages')||'[]');
+function draw(){chat.innerHTML='';document.querySelector('#intro').style.display=messages.length?'none':'';for(const m of messages){const d=document.createElement('div');d.className='msg '+m.role;d.textContent=m.content;chat.append(d)}localStorage.setItem('nova_messages',JSON.stringify(messages));window.scrollTo(0,document.body.scrollHeight)}
+async function send(text){messages.push({role:'user',content:text});draw();input.value='';statusEl.textContent='NOVA думает…';document.querySelector('#send').disabled=true;
+try{const r=await fetch('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({messages:messages.slice(-20)})});let data={};try{data=await r.json()}catch{}if(!r.ok)throw new Error(data.error||`Ошибка сервера (${r.status})`);if(!data.reply)throw new Error('Сервер не вернул ответ');messages.push({role:'assistant',content:data.reply});}
+catch(e){messages.push({role:'assistant',content:'Не удалось получить ответ от ИИ: '+e.message+'\\n\\nПроверь, что сервер запущен и ИИ-сервис настроен.'});}
+finally{statusEl.textContent='';document.querySelector('#send').disabled=false;draw()}}
+document.querySelector('#form').addEventListener('submit',e=>{e.preventDefault();const t=input.value.trim();if(t)send(t)});
+document.querySelector('#clear').onclick=()=>{messages=[];draw()};
+document.querySelector('#theme').onclick=()=>{document.documentElement.classList.toggle('light');localStorage.setItem('nova_light',document.documentElement.classList.contains('light')?'1':'0')};
+if(localStorage.getItem('nova_light')==='1')document.documentElement.classList.add('light');
+input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();document.querySelector('#form').requestSubmit()}});
+draw();
+if ('serviceWorker' in navigator) window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+</script></body></html>
